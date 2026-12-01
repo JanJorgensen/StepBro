@@ -1,4 +1,4 @@
-﻿namespace StepBro.Core.Controls
+﻿namespace StepBro.UI
 {
     public enum CustomPanelBindingState
     {

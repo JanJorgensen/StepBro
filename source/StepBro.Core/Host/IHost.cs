@@ -12,6 +12,7 @@ namespace StepBro.Core.Host
     public enum HostType
     {
         Console,
+        Avalonia,
         WinForms,
         WPF,
         Mock

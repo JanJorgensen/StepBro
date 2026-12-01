@@ -1,9 +1,12 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CSScriptLib;
 using StepBro.Core;
+using StepBro.Core.Api;
 using StepBro.Core.Data;
 using StepBro.Core.Execution;
 using StepBro.Core.General;
+using StepBro.Core.Host;
 using StepBro.Core.Host.Presentation;
 using StepBro.Core.Logging;
 using StepBro.Core.ScriptData;
@@ -12,8 +15,10 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Windows.Input;
+using System.Xml.Linq;
 using static StepBro.Core.Data.PropertyBlockDecoder;
 using StepBroMain = StepBro.Core.Main;
 
@@ -22,37 +27,33 @@ namespace StepBro.HostSupport.Models;
 /// <summary>
 /// Represents the main view-model.
 /// </summary>
-public partial class HostAppModel : ObservableObject
+public partial class HostAppModel : ObservableObject, ICoreAccess, IChronoListViewEntryFactory
 {
-    public static readonly string WG_PRIMARY = "PRIMARY";       // The Primary Window Group is only for the selected "Tool" in the side bar (like in VS Code).
-    public static readonly string WG_SECONDARY = "SECONDARY";
-    public static readonly string WG_DOCUMENT = "DOCUMENT";
-    public static readonly string WG_BOTTOM = "BOTTOM";
-
-    private int m_documentIndex = 1;
-    //private readonly ObservableCollection<DocumentItemViewModel> m_userDocumentItems = new ObservableCollection<DocumentItemViewModel>();
-    //private readonly DeferrableObservableCollection<ToolItemViewModel> m_toolItems = new DeferrableObservableCollection<ToolItemViewModel>();
-    private readonly ObservableCollection<ItemViewModel> m_itemViews = new ObservableCollection<ItemViewModel>();
+    //private int m_debugDocumentIndex = 1;
+    //private readonly ObservableCollection<ItemViewModel> m_staticItemViews = new ObservableCollection<ItemViewModel>();
+    //private readonly ObservableCollection<ItemViewModel> m_fileItemViews = new ObservableCollection<ItemViewModel>();
+    //private readonly ObservableCollection<ItemViewModel> m_itemViews = new ObservableCollection<ItemViewModel>();
+    
     private readonly ObservableCollection<ProblemInfo> m_errors = new ObservableCollection<ProblemInfo>();
     //private readonly DeferrableObservableCollection<CreateCustomPanelMenuItemViewModel> m_creatableCustomPanels = new DeferrableObservableCollection<CreateCustomPanelMenuItemViewModel>();
     //private readonly DeferrableObservableCollection<IFileElement> m_allFileElements = new DeferrableObservableCollection<IFileElement>();
 
-    private RelayCommand m_commandActivateNextDocument;
-    private RelayCommand m_commandCloseActiveDocument;
-    private RelayCommand m_commandCreateNewStepBroDocument;
-    private RelayCommand m_commandCreateNewTextDocument;
-    private RelayCommand<string> m_commandOpenFile;
-    private RelayCommand<string> m_commandOpenDocument;
-    private RelayCommand m_commandSelectFirstDocument;
+    //private RelayCommand m_commandActivateNextDocument;
+    //private RelayCommand m_commandCloseActiveDocument;
+    //private RelayCommand m_commandCreateNewStepBroDocument;
+    //private RelayCommand m_commandCreateNewTextDocument;
+    //private RelayCommand<string> m_commandOpenFile;
+    //private RelayCommand<string> m_commandOpenDocument;
+    //private RelayCommand m_commandSelectFirstDocument;
     private RelayCommand m_commandParseAllFiles;
     private RelayCommand<object> m_commandStartExecution;
-    private RelayCommand<object> m_commandStartExecutionOfSelectedFileElement;
-    private ICommand m_commandShowErrorsView;
-    private RelayCommand m_commandShowExecutionLogView;
-    private ICommand m_commandShowCalculatorTool;
+    //private RelayCommand<object> m_commandStartExecutionOfSelectedFileElement;
+    //private ICommand m_commandShowErrorsView;
+    //private RelayCommand m_commandShowExecutionLogView;
+    //private ICommand m_commandShowCalculatorTool;
 
     //private readonly ItemViewModel m_executionLogView = null;
-    private readonly ItemViewModel m_problemsView = null;
+    //private readonly ItemViewModel m_problemsView = null;
 
     //private readonly PropertiesViewModel m_propertiesViewModel = null;
     //private readonly ErrorsViewModel m_errorsViewModel = null;
@@ -64,16 +65,19 @@ public partial class HostAppModel : ObservableObject
     private string m_caretCharacter = "";
     private string m_caretDisplayCharColumn = "";
 
-    //private readonly CommandLineOptions m_commandLineOptions = null;
     private ILoadedFilesManager m_loadedFiles = null;
     private string m_applicationStateMessage = "Ready or not";
+    private IHostTaskHandler m_taskHandler = null;
     private IScriptExecution m_mainScriptExecution = null;
     private string m_documentToActivateWhenLoaded = null;
     private string m_executionTarget = "tadaa!";
     private Tuple<IFileElement, string> m_executionTargetResolved = null;
-    private static SynchronizationContext g_syncContext = null;
+    private LogViewerModel m_logViewerModel = null;
+    private SynchronizationContext g_syncContext = null;
     //private readonly CustomPanelManager m_panelManager = null;
     private ToolsInteractionModel m_toolsInteractionModel = null;
+
+    private string m_defaultFileWindowPanel = null;
 
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -83,14 +87,13 @@ public partial class HostAppModel : ObservableObject
     /// <summary>
     /// Constructor.
     /// </summary>
-    public HostAppModel()
+    public HostAppModel(IHostTaskHandler hostTaskHandler = null)
     {
-        g_syncContext = SynchronizationContext.Current;         // The CTOR MUST then be called from the UI thread !!!!
-
-        m_problemsView = new ItemViewModel(ItemViewModel.ViewType.StepBroView, "ProblemsView") { Title = "PROBLEMS", SupportedWindowGroups = [WG_BOTTOM], DataContext = m_errors };
+        //m_problemsView = new ProblemsItemsViewModel();
+        m_taskHandler = hostTaskHandler;
     }
 
-    public void Initialize(ItemViewModel logViewerModel, params IService[] hostServices)
+    public void Initialize(params IService[] hostServices)
     {
         //var cmd = ApplicationCommands.Save;
 
@@ -101,8 +104,8 @@ public partial class HostAppModel : ObservableObject
 
         UserDataStationManager.LoadUserSettingsOnStation();
 
-        m_itemViews.Add(logViewerModel);
-        m_itemViews.Add(m_problemsView);
+        //m_staticItemViews.Add(logViewerModel);
+        //m_staticItemViews.Add(m_problemsView);
 
         //m_propertiesViewModel = new PropertiesViewModel();
         //m_propertiesViewModel.IsOpen = true;
@@ -124,10 +127,30 @@ public partial class HostAppModel : ObservableObject
 
         //m_commandLineOptions = StepBro.Core.General.CommandLineParser.Parse<CommandLineOptions>(null, Environment.GetCommandLineArgs(), System.Console.Out);
 
-        m_commandShowExecutionLogView = new RelayCommand(() => { this.ShowView(logViewerModel, true); });
+        //m_commandShowExecutionLogView = new RelayCommand(() => { this.ShowView(this.LogViewerModel, true); });
 
-        //this.UpdateCustomPanelsMenu();
+
+        //m_staticItemViews.CollectionChanged += StaticViewItemsListChanged;
+        //m_fileItemViews.CollectionChanged += FileViewItemsListChanged;
+        ////this.UpdateCustomPanelsMenu();
+
+        //m_itemViews.Synchronize(Enumerable.Concat(m_staticItemViews, m_fileItemViews));
     }
+
+    //private void StaticViewItemsListChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    //{
+    //    this.UpdateItemsList();
+    //}
+
+    //private void FileViewItemsListChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    //{
+    //    this.UpdateItemsList();
+    //}
+
+    //private void UpdateItemsList()
+    //{
+    //    m_itemViews.Synchronize(Enumerable.Concat(m_staticItemViews, m_fileItemViews));
+    //}
 
     public void LogUserAction(string text)
     {
@@ -136,7 +159,11 @@ public partial class HostAppModel : ObservableObject
 
     public ILogger RootLogger { get => StepBroMain.RootLogger; }
 
-    public static void Invoke(SendOrPostCallback func, object state = null)
+    #region Synchronization and Task Handling
+
+    public IHostTaskHandler TaskHandler { get { return m_taskHandler; } }
+
+    public void Invoke(SendOrPostCallback func, object state = null)
     {
         if (g_syncContext != null)
         {
@@ -148,23 +175,54 @@ public partial class HostAppModel : ObservableObject
         }
     }
 
-    #region Properties
+    #endregion
 
-    public string ApplicationStateMessage
-    {
-        get { return m_applicationStateMessage; }
-        set => SetProperty(ref m_applicationStateMessage, value, nameof(ApplicationStateMessage));
-    }
+    #region Setup Properties
+
+    public string DocumentDefaultWindowGroup { get; set; } = null;
+    public string[] DocumentSupportedWindowGroups { get; set; } = null;
+
+    #endregion
+
+    #region Dynamic Properties
+
+    //public string ApplicationStateMessage
+    //{
+    //    get { return m_applicationStateMessage; }
+    //    set => SetProperty(ref m_applicationStateMessage, value, nameof(ApplicationStateMessage));
+    //}
 
     ///<summary>
     /// Gets the active view models.
     /// </summary>
     /// <value>The view models associated with this model.</value>
-    public IList<ItemViewModel> Views
+    //public ObservableCollection<ItemViewModel> Views    // TODO: Return en read-only collection.
+    //{
+    //    get
+    //    {
+    //        return m_itemViews;
+    //    }
+    //}
+
+    /// <summary>
+    /// Allow the application to add its own views.
+    /// </summary>
+    /// <param name="viewModel">The model for the view to add.</param>
+    //public void AddApplicationViewItem(ItemViewModel viewModel)
+    //{
+    //    m_staticItemViews.Add(viewModel);
+    //}
+
+    public LogViewerModel LogViewerModel
     {
         get
         {
-            return m_itemViews;
+            if (m_logViewerModel == null)
+            {
+                m_logViewerModel = new LogViewerModel(this);
+                m_logViewerModel.Setup();
+            }
+            return m_logViewerModel;
         }
     }
 
@@ -295,6 +353,15 @@ public partial class HostAppModel : ObservableObject
 
     #endregion
 
+    #region LogViewer Entry Factory
+
+    public virtual void CreatePresentationEntry(ITimestampedData entry, long sourceIndex, Action<ITimestampedViewEntry> adder)
+    {
+        adder(new LogViewTestEntry(entry));     // Just a default implementation usable for testing.
+    }
+
+    #endregion
+
     //private void MainViewModel_ResultUpdated(object sender, EventArgs e)
     //{
     //    // TODO: Check if macro execution is running on active editor.
@@ -308,7 +375,8 @@ public partial class HostAppModel : ObservableObject
 
     private void UpdateCommandStates()
     {
-        m_commandShowExecutionLogView.NotifyCanExecuteChanged();
+        //m_commandShowExecutionLogView.NotifyCanExecuteChanged();
+
         //m_commandActivateNextDocument?.RaiseCanExecuteChanged();
         //m_commandCloseActiveDocument?.RaiseCanExecuteChanged();
         //m_commandCreateNewStepBroDocument?.RaiseCanExecuteChanged();
@@ -578,72 +646,90 @@ public partial class HostAppModel : ObservableObject
     #region PUBLIC PROCEDURES
     /////////////////////////////////////////////////////////////////////////////////////////////////////
 
+    #region ICoreAccess
+
+    IExecutionAccess ICoreAccess.StartExecution(string element, string model, string objectVariable, object[] args)
+    {
+        throw new NotImplementedException();
+    }
+
+    bool ICoreAccess.ExecutionRunning { get { throw new NotImplementedException(); } }
+
+    void ICoreAccess.ExecuteObjectCommand(string objectVariable, string command)
+    {
+        throw new NotImplementedException();
+    }
+
+    #endregion
+
+    #region Open File
+
     /// <summary>
     /// Creates a new text document.
     /// </summary>
     /// <param name="activate">Whether to activate the document.</param>
     /// <param name="nameFormatting">A <seealso cref="string.Format"/> text to use for generating the file name.</param>
-    public ILoadedFile CreateNewTextDocument(bool activate, string nameFormatting = "Document{0}.txt", string initialText = "<text document>")
-    {
-        try
-        {
-            System.Diagnostics.Debug.WriteLine($"MainViewModel.CreateNewTextDocument({(activate ? "activate" : "don't activate")})");
-            var name = string.Format(nameFormatting, m_documentIndex++);
-            if (activate)
-            {
-                m_documentToActivateWhenLoaded = name;
-            }
-            ILoadedFile file = new LoadedFileBase(name, LoadedFileType.ClearText);
-            if (initialText == null)
-            {
-                file.OffDiskFileContent = "<text here>";
-            }
-            file.RegisterDependant(this);
-            StepBroMain.GetLoadedFilesManager().RegisterLoadedFile(file);
-            UpdateCommandStates();
-            return file;
-        }
-        finally
-        {
-            m_documentToActivateWhenLoaded = null;
-        }
-    }
+    //public ILoadedFile CreateNewTextDocument(bool activate, string nameFormatting = "Document{0}.txt", string initialText = "<text document>")
+    //{
+    //    try
+    //    {
+    //        System.Diagnostics.Debug.WriteLine($"MainViewModel.CreateNewTextDocument({(activate ? "activate" : "don't activate")})");
+    //        var name = string.Format(nameFormatting, m_debugDocumentIndex++);
+    //        if (activate)
+    //        {
+    //            m_documentToActivateWhenLoaded = name;
+    //        }
+    //        ILoadedFile file = new LoadedFileBase(name, LoadedFileType.ClearText);
+    //        if (initialText == null)
+    //        {
+    //            file.OffDiskFileContent = "<text here>";
+    //        }
+    //        file.RegisterDependant(this);
+    //        StepBroMain.GetLoadedFilesManager().RegisterLoadedFile(file);
+    //        UpdateCommandStates();
+    //        return file;
+    //    }
+    //    finally
+    //    {
+    //        m_documentToActivateWhenLoaded = null;
+    //    }
+    //}
 
     /// <summary>
     /// Creates a new StepBro script.
     /// </summary>
     /// <param name="activate">Whether to activate the document.</param>
-    public IScriptFile CreateNewStepBroDocument(bool activate, string nameFormatting = "Script{0}.sbs", string initialText = null)
-    {
-        try
-        {
-            System.Diagnostics.Debug.WriteLine($"MainViewModel.CreateNewStepBroDocument({(activate ? "activate" : "don't activate")})");
-            var name = string.Format(nameFormatting, m_documentIndex++);
-            if (activate)
-            {
-                m_documentToActivateWhenLoaded = name;
-            }
-            IScriptFile file = StepBroMain.CreateScriptFileObject(name);
-            if (initialText == null)
-            {
-                file.OffDiskFileContent = "procedure void MyProcedure()" + Environment.NewLine +
-                    "{" + Environment.NewLine +
-                    "}" + Environment.NewLine;
-            }
-            else
-            {
-                file.OffDiskFileContent = initialText;
-            }
-            file.RegisterDependant(this);
-            StepBroMain.GetLoadedFilesManager().RegisterLoadedFile(file);
-            UpdateCommandStates();
-            return file;
-        }
-        finally
-        {
-            m_documentToActivateWhenLoaded = null;
-        }
-    }
+    //public IScriptFile CreateNewStepBroDocument(bool activate, string nameFormatting = "Script{0}.sbs", string initialText = null)
+    //{
+    //    try
+    //    {
+    //        System.Diagnostics.Debug.WriteLine($"MainViewModel.CreateNewStepBroDocument({(activate ? "activate" : "don't activate")})");
+    //        var name = string.Format(nameFormatting, m_debugDocumentIndex++);
+    //        if (activate)
+    //        {
+    //            m_documentToActivateWhenLoaded = name;
+    //        }
+    //        IScriptFile file = StepBroMain.CreateScriptFileObject(name);
+    //        if (initialText == null)
+    //        {
+    //            file.OffDiskFileContent = "procedure void MyProcedure()" + Environment.NewLine +
+    //                "{" + Environment.NewLine +
+    //                "}" + Environment.NewLine;
+    //        }
+    //        else
+    //        {
+    //            file.OffDiskFileContent = initialText;
+    //        }
+    //        file.RegisterDependant(this);
+    //        StepBroMain.GetLoadedFilesManager().RegisterLoadedFile(file);
+    //        UpdateCommandStates();
+    //        return file;
+    //    }
+    //    finally
+    //    {
+    //        m_documentToActivateWhenLoaded = null;
+    //    }
+    //}
 
     private ILoadedFile OpenFile(string filepath, bool activate = true)
     {
@@ -691,11 +777,21 @@ public partial class HostAppModel : ObservableObject
         return loadedFile;
     }
 
-    public IScriptFile LoadScriptFile(string filepath)
+    public IScriptFile LoadScriptFile(string filepath, bool openView)
     {
         System.Diagnostics.Debug.WriteLine($"MainViewModel.LoadScriptFile({filepath})");
-        return StepBroMain.LoadScriptFile(this, filepath);
+        var file = StepBroMain.LoadScriptFile(this, filepath);
+        if (file != null && openView)
+        {
+
+        }
+        return file;
     }
+
+    #endregion
+
+
+
 
     //public TextDocumentItemViewModel OpenDocumentWindow(string filepath, bool activate)
     //{
@@ -828,57 +924,57 @@ public partial class HostAppModel : ObservableObject
     /// Gets the create new text document command.
     /// </summary>
     /// <value>The create new text document command.</value>
-    public ICommand CreateNewTextDocumentCommand
-    {
-        get
-        {
-            if (m_commandCreateNewTextDocument == null)
-                m_commandCreateNewTextDocument = new RelayCommand(
-                    () =>
-                    {
-                        CreateNewTextDocument(true);
-                    }
-                );
+    //public ICommand CreateNewTextDocumentCommand
+    //{
+    //    get
+    //    {
+    //        if (m_commandCreateNewTextDocument == null)
+    //            m_commandCreateNewTextDocument = new RelayCommand(
+    //                () =>
+    //                {
+    //                    CreateNewTextDocument(true);
+    //                }
+    //            );
 
-            return m_commandCreateNewTextDocument;
-        }
-    }
+    //        return m_commandCreateNewTextDocument;
+    //    }
+    //}
 
     /// <summary>
     /// Gets the create new text document command.
     /// </summary>
     /// <value>The create new text document command.</value>
-    public ICommand CreateNewStepBroDocumentCommand
-    {
-        get
-        {
-            if (m_commandCreateNewStepBroDocument == null)
-                m_commandCreateNewStepBroDocument = new RelayCommand(
-                    () =>
-                    {
-                        CreateNewStepBroDocument(true);
-                    }
-                );
+    //public ICommand CreateNewStepBroDocumentCommand
+    //{
+    //    get
+    //    {
+    //        if (m_commandCreateNewStepBroDocument == null)
+    //            m_commandCreateNewStepBroDocument = new RelayCommand(
+    //                () =>
+    //                {
+    //                    CreateNewStepBroDocument(true);
+    //                }
+    //            );
 
-            return m_commandCreateNewStepBroDocument;
-        }
-    }
+    //        return m_commandCreateNewStepBroDocument;
+    //    }
+    //}
 
-    public RelayCommand<string> OpenFileCommand
-    {
-        get
-        {
-            if (m_commandOpenFile == null)
-            {
-                m_commandOpenFile = new RelayCommand<string>(
-                    (param) =>
-                    {
-                        OpenFile(param);
-                    });
-            }
-            return m_commandOpenFile;
-        }
-    }
+    //public RelayCommand<string> OpenFileCommand
+    //{
+    //    get
+    //    {
+    //        if (m_commandOpenFile == null)
+    //        {
+    //            m_commandOpenFile = new RelayCommand<string>(
+    //                (param) =>
+    //                {
+    //                    OpenFile(param);
+    //                });
+    //        }
+    //        return m_commandOpenFile;
+    //    }
+    //}
 
     //public DelegateCommand<string> OpenDocumentCommand
     //{
@@ -896,69 +992,69 @@ public partial class HostAppModel : ObservableObject
     //    }
     //}
 
-    public ICommand ShowErrorsViewCommand
-    {
-        get
-        {
-            if (m_commandShowErrorsView == null)
-                m_commandShowErrorsView = new RelayCommand<object>(
-                    (param) =>
-                    {
-                        //ShowErrorsTool(true);
-                    }
-                );
+    //public ICommand ShowErrorsViewCommand
+    //{
+    //    get
+    //    {
+    //        if (m_commandShowErrorsView == null)
+    //            m_commandShowErrorsView = new RelayCommand<object>(
+    //                (param) =>
+    //                {
+    //                    //ShowErrorsTool(true);
+    //                }
+    //            );
 
-            return m_commandShowErrorsView;
-        }
-    }
+    //        return m_commandShowErrorsView;
+    //    }
+    //}
 
-    public ICommand ShowExecutionLogViewCommand
-    {
-        get
-        {
-            return m_commandShowExecutionLogView;
-        }
-    }
+    //public ICommand ShowExecutionLogViewCommand
+    //{
+    //    get
+    //    {
+    //        return m_commandShowExecutionLogView;
+    //    }
+    //}
 
-    public ICommand ShowCalculatorToolCommand
-    {
-        get
-        {
-            if (m_commandShowCalculatorTool == null)
-                m_commandShowCalculatorTool = new RelayCommand<object>(
-                    (param) =>
-                    {
-                        LogUserAction("Show Calculator");
-                        //ShowCalculatorTool(true);
-                    }
-                );
+    //public ICommand ShowCalculatorToolCommand
+    //{
+    //    get
+    //    {
+    //        if (m_commandShowCalculatorTool == null)
+    //            m_commandShowCalculatorTool = new RelayCommand<object>(
+    //                (param) =>
+    //                {
+    //                    LogUserAction("Show Calculator");
+    //                    //ShowCalculatorTool(true);
+    //                }
+    //            );
 
-            return m_commandShowCalculatorTool;
-        }
-    }
+    //        return m_commandShowCalculatorTool;
+    //    }
+    //}
 
     /// <summary>
     /// Gets the select first document command.
     /// </summary>
     /// <value>The select first document command.</value>
-    public ICommand SelectFirstDocumentCommand
-    {
-        get
-        {
-            if (m_commandSelectFirstDocument == null)
-                m_commandSelectFirstDocument = new RelayCommand(
-                    () =>
-                    {
-                        //var documentItem = m_userDocumentItems.FirstOrDefault();
-                        //if (documentItem != null)
-                        //    documentItem.IsSelected = true;
-                        UpdateCommandStates();
-                    }
-                );
+    //public ICommand SelectFirstDocumentCommand
+    //{
+    //    get
+    //    {
+    //        if (m_commandSelectFirstDocument == null)
+    //            m_commandSelectFirstDocument = new RelayCommand(
+    //                () =>
+    //                {
+    //                    //var documentItem = m_userDocumentItems.FirstOrDefault();
+    //                    //if (documentItem != null)
+    //                    //    documentItem.IsSelected = true;
+    //                    UpdateCommandStates();
+    //                }
+    //            );
 
-            return m_commandSelectFirstDocument;
-        }
-    }
+    //        return m_commandSelectFirstDocument;
+    //    }
+    //}
 
     #endregion
 
@@ -968,58 +1064,58 @@ public partial class HostAppModel : ObservableObject
     /// Gets the activate next document command.
     /// </summary>
     /// <value>The activate next document command.</value>
-    public ICommand ActivateNextDocumentCommand
-    {
-        get
-        {
-            if (m_commandActivateNextDocument == null)
-                m_commandActivateNextDocument = new RelayCommand(
-                    () =>
-                    {
-                        //if (m_userDocumentItems.Count > 0)
-                        //{
-                        //    var index = 0;
-                        //    var activeDocumentItem = m_userDocumentItems.FirstOrDefault(d => d.IsActive);
-                        //    if (activeDocumentItem != null)
-                        //        index = m_userDocumentItems.IndexOf(activeDocumentItem) + 1;
-                        //    if (index >= m_userDocumentItems.Count)
-                        //        index = 0;
+    //public ICommand ActivateNextDocumentCommand
+    //{
+    //    get
+    //    {
+    //        if (m_commandActivateNextDocument == null)
+    //            m_commandActivateNextDocument = new RelayCommand(
+    //                () =>
+    //                {
+    //                    //if (m_userDocumentItems.Count > 0)
+    //                    //{
+    //                    //    var index = 0;
+    //                    //    var activeDocumentItem = m_userDocumentItems.FirstOrDefault(d => d.IsActive);
+    //                    //    if (activeDocumentItem != null)
+    //                    //        index = m_userDocumentItems.IndexOf(activeDocumentItem) + 1;
+    //                    //    if (index >= m_userDocumentItems.Count)
+    //                    //        index = 0;
 
-                        //    m_userDocumentItems[index].IsActive = true;
-                        //    this.UpdateCommandStates();
-                        //}
-                    }
-                );
+    //                    //    m_userDocumentItems[index].IsActive = true;
+    //                    //    this.UpdateCommandStates();
+    //                    //}
+    //                }
+    //            );
 
-            return m_commandActivateNextDocument;
-        }
-    }
+    //        return m_commandActivateNextDocument;
+    //    }
+    //}
 
     /// <summary>
     /// Gets the close active document command.
     /// </summary>
     /// <value>The close active document command.</value>
-    public ICommand CloseActiveDocumentCommand
-    {
-        get
-        {
-            if (m_commandCloseActiveDocument == null)
-                m_commandCloseActiveDocument = new RelayCommand(
-                    () =>
-                    {
-                        //var activeDocumentItem = m_userDocumentItems.FirstOrDefault(d => d.IsActive);
-                        //if (activeDocumentItem != null)
-                        //{
-                        //    activeDocumentItem.LoadedFile.UnregisterDependant(this);
-                        //    LogUserAction("Close active document; " + activeDocumentItem.FileName);
-                        //}
-                        UpdateCommandStates();
-                    }
-                );
+    //public ICommand CloseActiveDocumentCommand
+    //{
+    //    get
+    //    {
+    //        if (m_commandCloseActiveDocument == null)
+    //            m_commandCloseActiveDocument = new RelayCommand(
+    //                () =>
+    //                {
+    //                    //var activeDocumentItem = m_userDocumentItems.FirstOrDefault(d => d.IsActive);
+    //                    //if (activeDocumentItem != null)
+    //                    //{
+    //                    //    activeDocumentItem.LoadedFile.UnregisterDependant(this);
+    //                    //    LogUserAction("Close active document; " + activeDocumentItem.FileName);
+    //                    //}
+    //                    UpdateCommandStates();
+    //                }
+    //            );
 
-            return m_commandCloseActiveDocument;
-        }
-    }
+    //        return m_commandCloseActiveDocument;
+    //    }
+    //}
 
     #endregion
 
@@ -1037,7 +1133,7 @@ public partial class HostAppModel : ObservableObject
                         this.FileParsingTask = StepBroMain.StartFileParsing(false);
                         if (this.FileParsingTask != null)
                         {
-                            ApplicationStateMessage = "Parsing all script files...";
+                            //ApplicationStateMessage = "Parsing all script files...";
                             this.FileParsingTask.Control.CurrentStateChanged += FileParsing_CurrentStateChanged;
                             m_commandParseAllFiles.NotifyCanExecuteChanged();
                             //NotifyPropertyChanged(nameof(FileParsingRunning));    
@@ -1045,7 +1141,7 @@ public partial class HostAppModel : ObservableObject
                         }
                         else
                         {
-                            ApplicationStateMessage = "Failed to start file parsing.";
+                            //ApplicationStateMessage = "Failed to start file parsing.";
                         }
                     },
                     () =>
@@ -1069,7 +1165,7 @@ public partial class HostAppModel : ObservableObject
                 var parsingTime = this.FileParsingTask.Control.EndTime - this.FileParsingTask.Control.StartTime;
                 var parsingErrorCount = m_errors.Where(err => err.Type == ProblemType.Parsing && err.Severity >= ProblemSeverity.Error).Count();
                 var errors = parsingErrorCount > 0 ? $"{parsingErrorCount} error(s)!" : "No errors.";
-                ApplicationStateMessage = $"Finished file parsing. Time: {parsingTime.ToMinutesTimestamp()} {errors}";
+                //ApplicationStateMessage = $"Finished file parsing. Time: {parsingTime.ToMinutesTimestamp()} {errors}";
                 this.FileParsingTask = null;
                 m_commandParseAllFiles.NotifyCanExecuteChanged();
                 //NotifyPropertyChanged(nameof(FileParsingRunning));
@@ -1112,67 +1208,67 @@ public partial class HostAppModel : ObservableObject
         }
     }
 
-    public ICommand StartExecutionOfSelectedFileElementCommand
-    {
-        get
-        {
-            if (m_commandStartExecutionOfSelectedFileElement == null)
-                m_commandStartExecutionOfSelectedFileElement = new RelayCommand<object>(
-                    /* Action */ (param) =>
-                    {
-                        //var active = GetActiveDocument();
-                        //if (active != null && active.LoadedFile != null && active.LoadedFile.Type == LoadedFileType.StepBroScript)
-                        //{
-                        //    var editModel = active as TextDocumentItemViewModel;
-                        //    var file = active.LoadedFile as IScriptFile;
-                        //    IFileElement element = null;
-                        //    var selectionLine = editModel.CaretPosition.Item1;    // Make line number 1-based
-                        //    foreach (var fe in file.ListElements())
-                        //    {
-                        //        if (fe.Line <= selectionLine && (element == null || element.Line < fe.Line))
-                        //        {
-                        //            element = fe;
-                        //            break;
-                        //        }
-                        //    }
-                        //    if (element != null)
-                        //    {
-                        //        //this.ExecutionTarget = element.FullName;
-                        //        if (element is IFileProcedure)
-                        //        {
-                        //            m_executionTargetResolved = new Tuple<IFileElement, string>(element, null);
-                        //            m_mainScriptExecution = StepBro.Core.Main.StartProcedureExecution(element as IFileProcedure, null);
-                        //            m_mainScriptExecution.Task.CurrentStateChanged += MainScriptExecution_CurrentStateChanged;
-                        //            this.UpdateCommandStates();
-                        //        }
-                        //        else
-                        //        {
-                        //            // TODO: Show comment in status bar
-                        //        }
-                        //    }
-                        //    else
-                        //    {
-                        //        // TODO: Show comment in status bar
-                        //    }
-                        //}
-                    },
-                    /* Predicate */ (param) =>
-                    {
-                        //var active = GetActiveDocument();
-                        //return (m_fileParsingTask == null &&
-                        //        m_mainScriptExecution == null &&
-                        //        m_userDocumentItems.Count > 0 &&
-                        //        active != null &&
-                        //        !active.IsModified &&
-                        //        active.LoadedFile != null &&
-                        //        active.LoadedFile.Type == LoadedFileType.StepBroScript);
-                        return true;
-                    }
-                );
+    //public ICommand StartExecutionOfSelectedFileElementCommand
+    //{
+    //    get
+    //    {
+    //        if (m_commandStartExecutionOfSelectedFileElement == null)
+    //            m_commandStartExecutionOfSelectedFileElement = new RelayCommand<object>(
+    //                /* Action */ (param) =>
+    //                {
+    //                    //var active = GetActiveDocument();
+    //                    //if (active != null && active.LoadedFile != null && active.LoadedFile.Type == LoadedFileType.StepBroScript)
+    //                    //{
+    //                    //    var editModel = active as TextDocumentItemViewModel;
+    //                    //    var file = active.LoadedFile as IScriptFile;
+    //                    //    IFileElement element = null;
+    //                    //    var selectionLine = editModel.CaretPosition.Item1;    // Make line number 1-based
+    //                    //    foreach (var fe in file.ListElements())
+    //                    //    {
+    //                    //        if (fe.Line <= selectionLine && (element == null || element.Line < fe.Line))
+    //                    //        {
+    //                    //            element = fe;
+    //                    //            break;
+    //                    //        }
+    //                    //    }
+    //                    //    if (element != null)
+    //                    //    {
+    //                    //        //this.ExecutionTarget = element.FullName;
+    //                    //        if (element is IFileProcedure)
+    //                    //        {
+    //                    //            m_executionTargetResolved = new Tuple<IFileElement, string>(element, null);
+    //                    //            m_mainScriptExecution = StepBro.Core.Main.StartProcedureExecution(element as IFileProcedure, null);
+    //                    //            m_mainScriptExecution.Task.CurrentStateChanged += MainScriptExecution_CurrentStateChanged;
+    //                    //            this.UpdateCommandStates();
+    //                    //        }
+    //                    //        else
+    //                    //        {
+    //                    //            // TODO: Show comment in status bar
+    //                    //        }
+    //                    //    }
+    //                    //    else
+    //                    //    {
+    //                    //        // TODO: Show comment in status bar
+    //                    //    }
+    //                    //}
+    //                },
+    //                /* Predicate */ (param) =>
+    //                {
+    //                    //var active = GetActiveDocument();
+    //                    //return (m_fileParsingTask == null &&
+    //                    //        m_mainScriptExecution == null &&
+    //                    //        m_userDocumentItems.Count > 0 &&
+    //                    //        active != null &&
+    //                    //        !active.IsModified &&
+    //                    //        active.LoadedFile != null &&
+    //                    //        active.LoadedFile.Type == LoadedFileType.StepBroScript);
+    //                    return true;
+    //                }
+    //            );
 
-            return m_commandStartExecutionOfSelectedFileElement;
-        }
-    }
+    //        return m_commandStartExecutionOfSelectedFileElement;
+    //    }
+    //}
 
     private void MainScriptExecution_CurrentStateChanged(object sender, EventArgs e)
     {
@@ -1211,11 +1307,11 @@ public partial class HostAppModel : ObservableObject
 
     void OnScriptExecutionStarted(object state)
     {
-        ApplicationStateMessage = $"Started script execution.";
+        //ApplicationStateMessage = $"Started script execution.";
     }
     void OnScriptExecutionRunning(object state)
     {
-        ApplicationStateMessage = $"Script execution running ...";
+        //ApplicationStateMessage = $"Script execution running ...";
     }
     void OnScriptExecutionPaused(object state)
     {
@@ -1225,7 +1321,7 @@ public partial class HostAppModel : ObservableObject
         m_mainScriptExecution.Task.CurrentStateChanged -= MainScriptExecution_CurrentStateChanged;
         m_mainScriptExecution = null;
 
-        ApplicationStateMessage = $"Finished script execution. {((IExecutionResult)state).ResultText()}";
+        //ApplicationStateMessage = $"Finished script execution. {((IExecutionResult)state).ResultText()}";
         UpdateCommandStates();
     }
 

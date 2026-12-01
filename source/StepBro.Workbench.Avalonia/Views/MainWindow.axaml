@@ -44,12 +44,33 @@
       </ComboBox>
       <Button Click="Button_Click" Margin="5 0 0 0">Do it!</Button>
     </StackPanel>
-    <WrapPanel DockPanel.Dock="Top" Name="ToolbarContainer" Orientation="Horizontal" MinHeight="5" Background="WhiteSmoke">
-        <Button Margin="0 1 0 1">Open</Button>
-        <Button Margin="0 1 0 1">Close</Button>
-        <Button Margin="0 1 0 1">Setup</Button>
-    </WrapPanel>
-    <StackPanel DockPanel.Dock="Bottom" Height="20" Background="LightGray"></StackPanel>
+    <StackPanel DockPanel.Dock="Top" Name="toolbarContainer" IsVisible="True">
+        <Panel Height="2" Background="Gray"></Panel>
+        <WrapPanel Name="dummyToolbar" Orientation="Horizontal" MinHeight="5" Background="WhiteSmoke">
+            <Button Margin="0 1 0 1">Open</Button>
+            <Button Margin="0 1 0 1">Close</Button>
+            <Button Margin="0 1 0 1">Setup</Button>
+        </WrapPanel>
+    </StackPanel>
+    <Panel DockPanel.Dock="Top" Height="2" Background="Gray"></Panel>
+    <StackPanel DockPanel.Dock="Bottom" Height="20" Background="Gray" MinHeight="20">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"></ColumnDefinition>
+                <ColumnDefinition Width="Auto"></ColumnDefinition>
+                <ColumnDefinition Width="90*"></ColumnDefinition>
+            </Grid.ColumnDefinitions>
+            <Panel Grid.Column="0">
+                <lib:ApplicationStateIndicator Name="stateIndicator" Margin="5 2 20 2"></lib:ApplicationStateIndicator>
+            </Panel>
+            <Panel Grid.Column="1">
+                <TextBlock Text="calculator" Foreground="White" Margin="0 2 20 2" MinWidth="80"/>
+            </Panel>
+            <Panel Grid.Column="2">
+                <Label Content="" Foreground="White" Margin="0 2 5 2"/>
+            </Panel>
+        </Grid>
+    </StackPanel>
 
     <DockPanel Name="outer">
       <DockPanel Name="primarySideMenu" DockPanel.Dock="Left" Width="42">
@@ -122,17 +143,22 @@
         </DockPanel>
         <GridSplitter Name="xSplitterLeft" Grid.Column="0" Grid.Row="0" Grid.RowSpan="2" Width="1" Background="Gray" HorizontalAlignment="Right" VerticalAlignment="Stretch"></GridSplitter>
         <DockPanel Name="xMid" Grid.Column="1" Grid.Row="0">
-          <TabControl SelectedIndex="0" >
-            <TabItem Header="Execution Log">
-            </TabItem>
-            <TabItem Header="PCM02.Workbench.sbs">
-              <StackPanel>
-                <AvaloniaEdit:TextEditor Text="Hello AvaloniaEdit!"
-                           ShowLineNumbers="True"
-                           FontFamily="Cascadia Code,Consolas,Menlo,Monospace"/>
-              </StackPanel>
-            </TabItem>
-          </TabControl>
+            <TabControl ItemsSource="{Binding MainDocumentViews}"
+                        SelectedItem="{Binding SelectedTab}">
+                <TabControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="8" >
+                            <TextBlock Text="{Binding Title}" FontSize="16" />
+                            <Button Content="x" FontSize="10" Padding="4,2" Background="Transparent" BorderThickness="0" Command="{Binding CloseCommand}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </TabControl.ItemTemplate>
+<!--                <TabControl.ContentTemplate>
+                    <DataTemplate>
+                        <ContentControl Content="{Binding DataContext}" />
+                    </DataTemplate>
+                </TabControl.ContentTemplate>-->
+            </TabControl>
         </DockPanel>
 
         <DockPanel Name="xRight" Grid.Column="2" Grid.Row="0" Grid.RowSpan="2">

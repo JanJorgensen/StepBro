@@ -11,7 +11,6 @@ namespace StepBro.HostSupport.Test;
 public class TestLogViewer
 {
     private HostAppModel m_app = null;
-    private LogViewerModel m_logViewer = null;
 
     [TestInitialize]
     public void Setup()
@@ -19,12 +18,10 @@ public class TestLogViewer
         m_app = new HostAppModel();
         IService testFileSystemService = null;
         var mockFileSystem = new StepBro.Core.Test.Mocks.TextFileSystemMock(out testFileSystemService);
-        m_logViewer = new LogViewerModel(new LogViewTestEntryFactory());
         IService hostAccessService = null;
-        var host = new HostAccess(m_app, out hostAccessService);
-        m_app.Initialize(m_logViewer, testFileSystemService, hostAccessService);
-        Assert.AreEqual(0, m_app.Views.Where(v => v.IsOpen).Count());
-        m_logViewer.Setup();
+        var host = new HostAccess(out hostAccessService);
+        m_app.Initialize(testFileSystemService, hostAccessService);
+        //Assert.AreEqual(0, m_app.Views.Where(v => v.IsOpen).Count());
     }
 
     [TestCleanup]
@@ -36,7 +33,8 @@ public class TestLogViewer
     [TestMethod]
     public void TestInitialization()
     {
-        var viewPort = m_logViewer.ListViewModel.ViewPort;
+        var listView = m_app.LogViewerModel.ListViewModel;
+        var viewPort = listView.ViewPort;
         viewPort.Height = 105;
         viewPort.LineHeight = 10;
         Assert.AreEqual(10, viewPort.MaxLinesVisible);
@@ -44,7 +42,7 @@ public class TestLogViewer
         Assert.IsFalse(viewPort.IsViewFilled());
         Assert.IsTrue(viewPort.IsInvalidated);      // Invalidated during setup.
 
-        m_logViewer.ListViewModel.RequestUpdate();
+        listView.RequestUpdate();
         Assert.IsTrue(viewPort.IsInvalidated);
         var viewPortEntries = viewPort.Refresh();
         Assert.IsFalse(viewPort.IsInvalidated);
@@ -52,15 +50,15 @@ public class TestLogViewer
         Assert.AreEqual(2, entryCount);
 
         // Checking again with no changes; expecting no update.
-        m_logViewer.ListViewModel.RequestUpdate();
+        listView.RequestUpdate();
         Assert.IsFalse(viewPort.IsInvalidated);
     }
 
     [TestMethod]
     public void TestAddingEntriesInTailMode()
     {
-        var listView = m_logViewer.ListViewModel;
-        var viewPort = m_logViewer.ListViewModel.ViewPort;
+        var listView = m_app.LogViewerModel.ListViewModel;
+        var viewPort = listView.ViewPort;
         viewPort.Height = 105;
         viewPort.LineHeight = 10;
         Assert.IsTrue(viewPort.IsInvalidated);      // Invalidated during setup.

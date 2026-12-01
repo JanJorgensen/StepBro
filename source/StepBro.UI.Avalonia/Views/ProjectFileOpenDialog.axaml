@@ -3,6 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        xmlns:vm="using:StepBro.UI.ControlModels"
         x:Class="StepBro.UI.ProjectFileOpenDialog"
         Title="ProjectFileOpenDialog"
         BorderThickness="5"
@@ -15,8 +16,8 @@
 
         <DockPanel DockPanel.Dock="Bottom">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                    <Button Margin="5 5 5 5">Select File On Disk</Button>
-                    <CheckBox Margin="5 5 5 5"></CheckBox>
+                    <Button Margin="5 5 5 5">Select File On Disk...</Button>
+                    <CheckBox Margin="5 5 5 5">... from the same folder as the file selected above </CheckBox>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Margin="5 5 5 5">OK</Button>
@@ -25,7 +26,8 @@
             <StackPanel></StackPanel>
         </DockPanel>
 
-        <Grid ColumnDefinitions="*,10,*">
+        <Label DockPanel.Dock="Bottom" HorizontalAlignment="Center">erpjfjfjfjfjfjj</Label>
+        <Grid ColumnDefinitions="50*,10,50*">
             <DockPanel Grid.Column="0" Margin="5 5 5 5">
                 <DockPanel DockPanel.Dock="Top">
                     <Label DockPanel.Dock="Left" Margin="5 8 5 2" FontSize="20">Resent Files</Label>
@@ -65,6 +67,5 @@
                 </ListBox>
             </DockPanel>
         </Grid>
-
     </DockPanel>
 </Window>

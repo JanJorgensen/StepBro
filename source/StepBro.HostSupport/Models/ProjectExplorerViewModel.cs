@@ -36,6 +36,22 @@ namespace StepBro.HostSupport.Models
         }
 
         public ILoadedFile File { get { return (ILoadedFile)this.DataContext; } }
+
+        public string FileTypeString
+        {
+            get
+            {
+                switch (this.File.Type)
+                {
+                    case LoadedFileType.StepBroScript: return "StepBro";
+                    case LoadedFileType.ClearText: return "Text";
+                    case LoadedFileType.CSharp: return "C#";
+                    case LoadedFileType.Python: return "Python";
+                    case LoadedFileType.Bitmap: return "Bitmap";
+                    default: return "<unknown>";
+                }
+            }
+        }
     }
 
     public class TreeFolderNode : TreeNode
@@ -64,10 +80,6 @@ namespace StepBro.HostSupport.Models
 
     public class ProjectExplorerViewModel : ItemViewModel
     {
-
-
-
-
         public ProjectExplorerViewModel() : base(ViewType.StepBroView, "ProjectExplorer")
         {
         }

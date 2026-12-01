@@ -165,9 +165,7 @@ public class LogViewerModel : ItemViewModel
         m_viewEntryCreator = viewEntryCreator;
         m_listView = new ChronoListViewModel();
         this.Title = "LOG";
-        this.SupportedWindowGroups = [HostAppModel.WG_DOCUMENT, HostAppModel.WG_SECONDARY, HostAppModel.WG_BOTTOM];
         this.DataContext = this;
-
     }
 
     public void Setup()

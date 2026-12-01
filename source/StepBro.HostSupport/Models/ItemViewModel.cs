@@ -1,18 +1,19 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Windows.Input;
 
 namespace StepBro.HostSupport.Models
 {
-    public partial class ItemViewModel : ObservableObject
+    public partial class ItemViewModel : ObservableObject, IEquatable<ItemViewModel>
     {
         public enum ViewType
         {
             FileDocument,               // A file (not script file). Default placed in the documents panel, but can be moved to the secondary panel.
-            LoadedScriptFileDocument,   // A file registered in the  Default placed in the documents panel, but can be moved to the secondary panel.
             ExecutionLog,               // Can be placed in either the documents, the secondary or the bottom panel.
             StepBroView,                // Problems, Calculator, Object Command view
             ObjectToolPanel             // Custom panel created by a plugin/addon.
@@ -20,12 +21,14 @@ namespace StepBro.HostSupport.Models
 
         private string m_title = null;
         private bool m_isModified = false;
+        private RelayCommand m_closeCommand;
         private ViewType m_type;
         //private ImageSource imageSource;
         public ItemViewModel(ViewType type, string serializationID)
         {
             m_type = type;
             m_serializationID = serializationID;
+            m_closeCommand = new RelayCommand(() => { this.IsOpen = false; });
         }
 
         /// <summary>
@@ -65,6 +68,8 @@ namespace StepBro.HostSupport.Models
         /// </value>
         [ObservableProperty]
         private bool m_isOpen = false;
+
+        public ICommand CloseCommand { get { return m_closeCommand; } }
 
         /// <summary>
         /// Gets or sets whether the view is currently selected in its parent container.
@@ -145,26 +150,32 @@ namespace StepBro.HostSupport.Models
         /// </summary>
         [ObservableProperty]
         private string[] m_supportedWindowGroups = null;
+
+        public bool Equals(ItemViewModel other)
+        {
+            // NOTE: When loading application, view items can be created from the serialized project data, and the view item data will therefore be lazy loaded.
+            return Object.ReferenceEquals(this, other) || Object.ReferenceEquals(this.DataContext, other.DataContext) || (!String.IsNullOrEmpty(this.SerializationID) && !String.IsNullOrEmpty(other.SerializationID) && this.SerializationID == other.SerializationID);
+        }
     }
 
 
-    public static class ItemViewModelSupport
-    {
-        public static bool IsShownInDocuments(this ItemViewModel view)
-        {
-            return view.WindowGroupName == HostAppModel.WG_DOCUMENT;
-        }
-        public static bool IsShownInPrimary(this ItemViewModel view)
-        {
-            return view.WindowGroupName == HostAppModel.WG_PRIMARY;
-        }
-        public static bool IsShownInSecondary(this ItemViewModel view)
-        {
-            return view.WindowGroupName == HostAppModel.WG_SECONDARY;
-        }
-        public static bool IsShownInBottom(this ItemViewModel view)
-        {
-            return view.WindowGroupName == HostAppModel.WG_BOTTOM;
-        }
-    }
+    //public static class ItemViewModelSupport
+    //{
+    //    public static bool IsShownInDocuments(this ItemViewModel view)
+    //    {
+    //        return view.WindowGroupName == HostAppModel.WG_DOCUMENT;
+    //    }
+    //    public static bool IsShownInPrimary(this ItemViewModel view)
+    //    {
+    //        return view.WindowGroupName == HostAppModel.WG_PRIMARY;
+    //    }
+    //    public static bool IsShownInSecondary(this ItemViewModel view)
+    //    {
+    //        return view.WindowGroupName == HostAppModel.WG_SECONDARY;
+    //    }
+    //    public static bool IsShownInBottom(this ItemViewModel view)
+    //    {
+    //        return view.WindowGroupName == HostAppModel.WG_BOTTOM;
+    //    }
+    //}
 }

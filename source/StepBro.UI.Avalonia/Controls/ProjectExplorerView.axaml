@@ -6,11 +6,23 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="StepBro.UI.Controls.ProjectExplorerView"
              x:DataType="lib:ProjectExplorerViewModel">
+
     <TreeView ItemsSource="{Binding RootNodes}">
-        <TreeView.ItemTemplate>
-            <TreeDataTemplate ItemsSource="{Binding ChildNodes}">
-                <TextBlock Text="{Binding Name}" />
+        <TreeView.DataTemplates>
+            <TreeDataTemplate DataType="lib:TreeFolderNode" ItemsSource="{Binding ChildNodes}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <PathIcon Data="{StaticResource FolderIcon}" />
+                    <TextBlock Text="Folder" />
+                    <TextBlock Text="{Binding Name}" />
+                </StackPanel>
             </TreeDataTemplate>
-        </TreeView.ItemTemplate>
+            <DataTemplate DataType="lib:TreeFileNode">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <PathIcon Data="{StaticResource FileIcon}" />
+                    <TextBlock Text="{Binding Name}" />
+                    <TextBlock Text="{Binding FileTypeString}" Foreground="Gray" />
+                </StackPanel>
+            </DataTemplate>
+        </TreeView.DataTemplates>
     </TreeView>
 </UserControl>

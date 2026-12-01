@@ -1,10 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using StepBro.Core;
 using StepBro.Core.General;
 using StepBro.Core.Logging;
 using StepBro.HostSupport.Models;
+using StepBro.UI.ControlModels;
 using StepBro.UI.Controls;
 using StepBro.Workbench.ViewModels;
 using System;
@@ -32,11 +34,18 @@ namespace StepBro.Workbench.Views
         {
             this.UpdatePanels();
 
+            this.Model.PrimaryFileExplorerSelected = true;
+
             if (m_threadLogger != null)
             {
                 var logger = new System.Threading.Thread(LoggerThread);
                 logger.Start();
             }
+        }
+
+        private void SetApplicationStateIndicator(string text)
+        {
+            (stateIndicator.DataContext as ApplicationStateIndicatorModel).Text = text;
         }
 
         protected override void OnDataContextChanged(EventArgs e)
@@ -45,6 +54,10 @@ namespace StepBro.Workbench.Views
             if (this.Model != null)
             {
                 this.Model.PropertyChanged += Model_PropertyChanged;
+                if (this.Model.TaskHandler != null)
+                {
+                    stateIndicator.DataContext = new ApplicationStateIndicatorModel(this.Model.TaskHandler);
+                }
             }
         }
 
@@ -59,7 +72,7 @@ namespace StepBro.Workbench.Views
 
         internal void StartLogging()
         {
-            m_threadLogger = this.Model.StepBroHostModel?.RootLogger.LogEntering("Workbench", "Crazy Logging");
+            m_threadLogger = this.Model.RootLogger.LogEntering("Workbench", "Crazy Logging");
         }
 
         private void LoggerThread()
@@ -90,6 +103,10 @@ namespace StepBro.Workbench.Views
 
         void CheckBoxPrimaryOnLeft_Click(object sender, RoutedEventArgs e)
         {
+            Dispatcher.UIThread.Post(() =>
+            {
+                //StatusText.Text = "Processing complete";
+            });
             System.Diagnostics.Debug.WriteLine("PrimaryOnLeft");
 
             bool onLeft = checkBoxPrimaryLeft.IsChecked.GetValueOrDefault(true);

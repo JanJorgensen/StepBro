@@ -1,5 +1,4 @@
-﻿using StepBro.Core.Controls;
-using StepBro.Core.Tasks;
+﻿using StepBro.Core.Tasks;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,7 +10,7 @@ namespace StepBro.UI.Panels
 {
     public enum PanelCreationOption { NotPossible, NoMoreCanBeCreated, Possible }
 
-    internal class CustomPanelManager : ServiceBase<ICustomPanelManager, CustomPanelManager>, ICustomPanelManager, IAddonTypeHandler
+    public class CustomPanelManager : ServiceBase<ICustomPanelManager, CustomPanelManager>, ICustomPanelManager, IAddonTypeHandler
     {
         private class PanelState
         {
@@ -34,31 +33,6 @@ namespace StepBro.UI.Panels
         {
             manager.Get<IAddonManager>().AddTypeHandler(this);
             m_dynamicObjectManager = manager.Get<IDynamicObjectManager>();
-        }
-
-        public bool CheckForSpecialHandling(Type type)
-        {
-            if (type.IsClass && typeof(CustomPanelCreator).IsAssignableFrom(type))
-            {
-                m_creatorTypes.Add(type);
-                try
-                {
-                    var creator = Activator.CreateInstance(type) as CustomPanelCreator;
-                    if (creator != null)
-                    {
-                        m_creators.Add(creator);
-                    }
-                }
-                catch
-                {
-                    // TODO: log or register this
-                }
-                return true;    
-            }
-            else
-            {
-                return false;
-            }
         }
 
         protected override void Start(ServiceManager manager, ITaskContext context)
@@ -99,6 +73,31 @@ namespace StepBro.UI.Panels
         }
 
         #endregion
+
+        public bool CheckForSpecialHandling(Type type)
+        {
+            if (type.IsClass && typeof(CustomPanelCreator).IsAssignableFrom(type))
+            {
+                m_creatorTypes.Add(type);
+                try
+                {
+                    var creator = Activator.CreateInstance(type) as CustomPanelCreator;
+                    if (creator != null)
+                    {
+                        m_creators.Add(creator);
+                    }
+                }
+                catch
+                {
+                    // TODO: log or register this
+                }
+                return true;
+            }
+            else
+            {
+                return false;
+            }
+        }
 
         public IEnumerable<CustomPanelType> ListPanelTypes()
         {

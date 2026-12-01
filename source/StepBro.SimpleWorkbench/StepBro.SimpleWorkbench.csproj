@@ -44,7 +44,7 @@
 
   <ItemGroup>
     <PackageReference Include="ActiproSoftware.Controls.WinForms" Version="24.1.1" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3967.48" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
   </ItemGroup>
 
 </Project>

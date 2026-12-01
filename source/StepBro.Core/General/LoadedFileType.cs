@@ -9,8 +9,8 @@ namespace StepBro.Core.General
     public enum LoadedFileType
     {
         Unknown,
-        StepBroScript,
         ClearText,
+        StepBroScript,
         CSharp,
         Python,
         Bitmap

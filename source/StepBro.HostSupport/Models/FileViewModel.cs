@@ -8,20 +8,11 @@ using System.Threading.Tasks;
 
 namespace StepBro.HostSupport.Models
 {
-    internal class FileViewModel : ItemViewModel
+    public class FileViewModel : ItemViewModel
     {
-        public FileViewModel(ILoadedFile file) : base(ToViewType(file.Type), "LoadedFile_" + file.FilePath.Replace(' ', '_'))
+        public FileViewModel(ILoadedFile file) : base(ViewType.FileDocument, "LoadedFile_" + file.FilePath.Replace(' ', '_'))
         {
-
-        }
-
-        public static ViewType ToViewType(LoadedFileType fileType)
-        {
-            switch (fileType)
-            {
-                case LoadedFileType.StepBroScript: return ViewType.LoadedScriptFileDocument;
-                default: return ViewType.FileDocument;
-            }
+            this.DataContext = this;
         }
     }
 }

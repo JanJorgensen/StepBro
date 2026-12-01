@@ -20,11 +20,8 @@ using StepBro.UI.WinForms;
 using StepBro.UI.WinForms.Controls;
 using StepBro.UI.WinForms.Dialogs;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Reflection;
 using System.Text;
-using System.Text.Json;
-using static StepBro.Core.Host.HostApplicationTaskHandler;
 using static StepBro.Core.Host.IHostTaskHandler;
 using static StepBro.SimpleWorkbench.Shortcuts;
 using Lexer = StepBro.Core.Parser.Grammar.StepBroLexer;
@@ -123,7 +120,7 @@ namespace StepBro.SimpleWorkbench
             IService m_textFileSystemService = null;
             new TextFileSystem(out m_textFileSystemService);
             m_appModel = new HostAppModel();
-            m_appModel.Initialize(null, m_hostService, m_textFileSystemService);
+            m_appModel.Initialize(m_hostService, m_textFileSystemService);
             m_mainLogger = StepBroMain.Logger.RootLogger.CreateSubLocation("StepBro.Workbench");
             m_loadedFiles = StepBroMain.GetLoadedFilesManager();
             m_objectManager = StepBroMain.ServiceManager.Get<IDynamicObjectManager>();
@@ -228,6 +225,8 @@ namespace StepBro.SimpleWorkbench
             UserDataStationManager.SaveUserSettingsOnStation(); // TODO: Remove when UserDataStationManager changed to a service.
             StepBroMain.Deinitialize();
         }
+
+        internal ILogger Logger { get { return m_mainLogger; } }
 
         private void DockManager_SaveCustomToolWindowLayoutData(object sender, DockSaveCustomToolWindowLayoutDataEventArgs e)
         {
@@ -2167,8 +2166,9 @@ namespace StepBro.SimpleWorkbench
                                 partner = element.ListPartners().First(p => String.Equals(data.Partner, p.Name, StringComparison.InvariantCultureIgnoreCase));
                                 if (partner == null)
                                 {
-                                    data.Errors.Add($"Error: The specified file element does not have a partner named \"{data.Partner}\".");
-                                    return TaskHandlingAction.Cancel;
+                                    data.NotifyStartupError($"The specified file element does not have a partner named \"{data.Partner}\".");
+                                    state = TaskState.Finish;
+                                    return TaskHandlingAction.Continue;
                                 }
                             }
                             else
@@ -2188,15 +2188,17 @@ namespace StepBro.SimpleWorkbench
                                         }
                                         else
                                         {
-                                            data.Errors.Add($"Error: Target object '{data.Object}' was not found in the list of global variables.");
-                                            return TaskHandlingAction.Cancel;
+                                            data.NotifyStartupError($"Target object '{data.Object}' was not found in the list of global variables.");
+                                            state = TaskState.Finish;
+                                            return TaskHandlingAction.Continue;
                                         }
                                     }
                                 }
                                 else
                                 {
-                                    data.Errors.Add($"Error: Target element (type {element.ElementType}) is not a supported type for execution.");
-                                    return TaskHandlingAction.Cancel;
+                                    data.NotifyStartupError($"Target element (type {element.ElementType}) is not a supported type for execution.");
+                                    state = TaskState.Finish;
+                                    return TaskHandlingAction.Continue;
                                 }
                             }
 
@@ -2245,23 +2247,38 @@ namespace StepBro.SimpleWorkbench
                         var executionJob = m_executionQueue.Dequeue();
                         toolStripButtonStopScriptExecution.Enabled = false;
 
-                        var result = executionJob.Execution.Result;
-                        var createdReport = executionJob.Execution.Report;
-                        if (result.ProcedureResult != null && !String.IsNullOrEmpty(result.ProcedureResult.Description))
+                        if (executionJob.Execution != null)
                         {
-                            toolStripStatusLabelExecutionResult.Text = result.ResultText();
-                        }
-                        else
-                        {
-                            if (executionJob.Partner == null &&
-                                executionJob.Element is IFileProcedure &&
-                                !(executionJob.Element as IFileProcedure).ReturnType.Equals(TypeReference.TypeVoid))
+                            var result = executionJob.Execution.Result;
+                            var createdReport = executionJob.Execution.Report;
+                            if (result.ProcedureResult != null && !String.IsNullOrEmpty(result.ProcedureResult.Description))
                             {
-                                toolStripStatusLabelExecutionResult.Text = "Result: " + StringUtils.ObjectToString(result.ReturnValue, true);
+                                toolStripStatusLabelExecutionResult.Text = result.ResultText();
                             }
                             else
                             {
-                                toolStripStatusLabelExecutionResult.Text = "No execution result";
+                                if (executionJob.Partner == null &&
+                                    executionJob.Element is IFileProcedure &&
+                                    !(executionJob.Element as IFileProcedure).ReturnType.Equals(TypeReference.TypeVoid))
+                                {
+                                    toolStripStatusLabelExecutionResult.Text = "Result: " + StringUtils.ObjectToString(result.ReturnValue, true);
+                                }
+                                else
+                                {
+                                    toolStripStatusLabelExecutionResult.Text = "No execution result";
+                                }
+                            }
+                        }
+                        else
+                        {
+                            if (executionJob.State == TaskExecutionState.ErrorStarting)
+                            {
+                                string error = executionJob.ListErrors().FirstOrDefault();
+                                toolStripStatusLabelExecutionResult.Text = "Error starting: " + ((error != null) ? error : "Something wrong :-)") ;
+                            }
+                            else
+                            {
+                                toolStripStatusLabelExecutionResult.Text = "Nothing happened !!?!?!?";
                             }
                         }
                     }

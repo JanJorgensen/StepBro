@@ -20,7 +20,14 @@ namespace StepBro.UI.WinForms.Controls
                 var e = entry as LogEntry;
                 if ((e.EntryType & LogEntry.Type.Special) != LogEntry.Type.Special)
                 {
-                    adder(new LogViewEntry(e, sourceIndex));
+                    if (e.EntryType == LogEntry.Type.CommunicationIn || e.EntryType == LogEntry.Type.CommunicationOut)
+                    {
+                        adder(new LogViewEntryComm(e, sourceIndex));
+                    }
+                    else
+                    {
+                        adder(new LogViewEntry(e, sourceIndex));
+                    }
                 }
                 else
                 {
