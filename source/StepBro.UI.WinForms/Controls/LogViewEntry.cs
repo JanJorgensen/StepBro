@@ -55,19 +55,31 @@ namespace StepBro.UI.WinForms.Controls
             return m_entry.Text;
         }
 
+        protected virtual int GetAndUpdateHeaderWidth(ChronoListViewPort.DynamicViewSettings settings, int input = 0)
+        {
+            var w = settings.LineHeaderWidth;
+            if (input > w)
+            {
+                settings.LineHeaderWidth = input;
+                return input;
+            }
+            return w;
+        }
+
+        protected virtual int GetIndentWidth(LogEntry entry)
+        {
+            return 4 + (m_entry.IndentLevel * 40);
+        }
+
         protected override void PaintRest(PaintEventArgs pe, ChronoListViewPort.IView view, ref Rectangle rect, EntryMarkState markings)
         {
             var color = ((markings & EntryMarkState.Selected) != EntryMarkState.None) ? Brushes.White : GetDefaultEntryTypeColor(m_entry.EntryType);
 
             string headerText = this.GetHeaderText();
-            var width = view.ViewSettings.LineHeaderWidth;
+            var width = GetAndUpdateHeaderWidth(view.ViewSettings);
             var w = DrawTextField(pe.Graphics, view.NormalFont, color, headerText, ChronoListViewEntry.NormalStringFormat, ref rect, width);
-            if (w > width)
-            {
-                width = w;
-                view.ViewSettings.LineHeaderWidth = width;
-            }
-            rect.X += width + 4 + (m_entry.IndentLevel * 40);
+            width = GetAndUpdateHeaderWidth(view.ViewSettings, w);
+            rect.X += width + GetIndentWidth(m_entry);
 
             if ((markings & EntryMarkState.Parent) != EntryMarkState.None)
             {
@@ -78,8 +90,14 @@ namespace StepBro.UI.WinForms.Controls
                 pe.Graphics.DrawLine(s_siblingPen, new Point(rect.X - 3, rect.Top), new Point(rect.X - 3, rect.Bottom));
             }
 
+            PaintDetails(pe, view, ref rect, markings, color);
+        }
+
+        protected virtual void PaintDetails(PaintEventArgs pe, ChronoListViewPort.IView view, ref Rectangle rect, EntryMarkState markings, Brush color)
+        {
             var location = this.GetLocationText();
             var text = this.GetDetailsText();
+            int w = 0;
             if (location != null)
             {
                 w = DrawTextField(pe.Graphics, view.NormalFont, color, location, ChronoListViewEntry.NormalStringFormat, ref rect);
@@ -92,8 +110,14 @@ namespace StepBro.UI.WinForms.Controls
             }
             if (text != null)
             {
+                color = TryGetSpecialBrush(color);
                 w = DrawTextField(pe.Graphics, view.NormalFont, color, text, ChronoListViewEntry.NormalStringFormat, ref rect);
             }
+        }
+
+        protected virtual Brush TryGetSpecialBrush(Brush defaultBrush)
+        {
+            return defaultBrush;
         }
 
         public static Brush GetDefaultEntryTypeColor(LogEntry.Type type)

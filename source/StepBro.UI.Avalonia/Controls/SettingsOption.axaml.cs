@@ -14,7 +14,7 @@ public partial class SettingsOption : UserControl
         this.DataContext = new SettingsOptionModel();
     }
 
-    public SettingsOptionModel? Data { get { return this.DataContext as SettingsOptionModel; } }
+    public SettingsOptionModel Data { get { return this.DataContext as SettingsOptionModel; } }
 
     void Button_Click(object sender, RoutedEventArgs e)
     {

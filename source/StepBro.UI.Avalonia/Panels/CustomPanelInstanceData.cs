@@ -1,12 +1,10 @@
-﻿using StepBro.Core.Controls;
-using StepBro.Core.Data;
+﻿using StepBro.Core.Data;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Windows.Controls;
 
 namespace StepBro.UI.Panels
 {
@@ -21,7 +19,7 @@ namespace StepBro.UI.Panels
         private string m_targetObject = null;
         private IObjectContainer m_objectContainer = null;
         private IDynamicObjectManager m_objectManager = null;
-        private UserControl m_panel = null;
+        private Avalonia.Controls.Control m_panel = null;
 
 
         internal CustomPanelInstanceData(CustomPanelType type)
@@ -68,7 +66,7 @@ namespace StepBro.UI.Panels
             DisconnectBinding();
         }
 
-        public UserControl GetPanelControl()
+        public Avalonia.Controls.Control GetPanelControl()
         {
             if (m_panel == null)
             {

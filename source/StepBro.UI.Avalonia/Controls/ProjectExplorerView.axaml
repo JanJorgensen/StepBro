@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:lib="clr-namespace:StepBro.HostSupport.Models;assembly=StepBro.HostSupport"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="StepBro.UI.Controls.ProjectExplorerView"
+             x:DataType="lib:ProjectExplorerViewModel">
+
+    <TreeView ItemsSource="{Binding RootNodes}">
+        <TreeView.DataTemplates>
+            <TreeDataTemplate DataType="lib:TreeFolderNode" ItemsSource="{Binding ChildNodes}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <PathIcon Data="{StaticResource FolderIcon}" />
+                    <TextBlock Text="Folder" />
+                    <TextBlock Text="{Binding Name}" />
+                </StackPanel>
+            </TreeDataTemplate>
+            <DataTemplate DataType="lib:TreeFileNode">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <PathIcon Data="{StaticResource FileIcon}" />
+                    <TextBlock Text="{Binding Name}" />
+                    <TextBlock Text="{Binding FileTypeString}" Foreground="Gray" />
+                </StackPanel>
+            </DataTemplate>
+        </TreeView.DataTemplates>
+    </TreeView>
+</UserControl>

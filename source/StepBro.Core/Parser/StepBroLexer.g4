@@ -20,6 +20,8 @@ channels { COMMENTS_CHANNEL, DOC_COMMENTS_CHANNEL, DIRECTIVE }
   //protected bool assertIsKeyword = true;
 }
 
+INLINE_STRING_LINES:			'"""'  .*? '"""';
+
 DOC_COMMENT_TYPE_AND_NAMED: '///' Whitespace* IdentifierOrKeyword Whitespace+ IdentifierOrKeyword Whitespace* ':' InputCharacter*   -> channel(DOC_COMMENTS_CHANNEL);
 DOC_COMMENT_NAMED:          '///' Whitespace* IdentifierOrKeyword Whitespace* ':' InputCharacter*                                   -> channel(DOC_COMMENTS_CHANNEL);
 DOC_COMMENT:        	    '///' Whitespace* InputCharacter*                                                                       -> channel(DOC_COMMENTS_CHANNEL);

@@ -75,6 +75,7 @@ namespace StepBro.Core
 
         public void Register(IService service, bool forceReplace = false)
         {
+            if (service == null) throw new ArgumentNullException();
             lock (m_lock)
             {
                 if (this.State != ServiceManagerState.Initial)

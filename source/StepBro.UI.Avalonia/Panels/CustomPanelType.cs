@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Windows.Controls;
 
 namespace StepBro.UI.Panels
 {
@@ -38,7 +37,7 @@ namespace StepBro.UI.Panels
             }
         }
 
-        public abstract UserControl CreatePanelView();
+        public abstract Avalonia.Controls.Control CreatePanelView();
 
         /// <summary>
         /// Tries to bind created custom panel to the specified object.
@@ -56,7 +55,7 @@ namespace StepBro.UI.Panels
         /// </summary>
         /// <param name="object">The data context object for the panel. This recference can be <code>null</code> when the object is disposed.</param>
         /// <returns>Whether the binding succeeded.</returns>
-        public virtual bool SetPanelObjectBinding(UserControl control, object @object)
+        public virtual bool SetPanelObjectBinding(Avalonia.Controls.Control control, object @object)
         {
             if (this.IsObjectPanel) throw new NotImplementedException($"{this.GetType().FullName} should override this method ({nameof(this.TryBind)}).");
             else throw new NotSupportedException("This panel is not bindable (it is a static panel).");
@@ -64,7 +63,7 @@ namespace StepBro.UI.Panels
     }
 
     public class CustomPanelType<TPanel, TObject> : CustomPanelType 
-        where TPanel : UserControl 
+        where TPanel : Avalonia.Controls.Control
         where TObject : class
     {
         public CustomPanelType(string name, string description, bool allowMultiple) :
@@ -79,10 +78,10 @@ namespace StepBro.UI.Panels
             return type.IsAssignableFrom(typeof(TObject));
         }
 
-        public override UserControl CreatePanelView()
+        public override Avalonia.Controls.Control CreatePanelView()
         {
             var panel = System.Activator.CreateInstance<TPanel>();
-            return (UserControl)panel;
+            return (Avalonia.Controls.Control)panel;
         }
 
         public override bool TryBind(object @object)
@@ -95,7 +94,7 @@ namespace StepBro.UI.Panels
             return (@object != null);
         }
 
-        public override bool SetPanelObjectBinding(UserControl control, object @object)
+        public override bool SetPanelObjectBinding(Avalonia.Controls.Control control, object @object)
         {
             return this.SetPanelObjectBinding(control as TPanel, @object as TObject);
         }
@@ -107,7 +106,7 @@ namespace StepBro.UI.Panels
     }
 
     public class CustomPanelType<TPanel, TPanelVM, TObject> : CustomPanelType<TPanel, TObject>
-        where TPanel : UserControl
+        where TPanel : Avalonia.Controls.Control
         where TObject : class
     {
         public CustomPanelType(string name, string description, bool allowMultiple) :
@@ -115,7 +114,7 @@ namespace StepBro.UI.Panels
         {
         }
 
-        public override UserControl CreatePanelView()
+        public override Avalonia.Controls.Control CreatePanelView()
         {
             var panel = System.Activator.CreateInstance<TPanel>();
             var vm = System.Activator.CreateInstance<TPanelVM>();
@@ -124,7 +123,7 @@ namespace StepBro.UI.Panels
         }
     }
 
-    public class CustomPanelType<TPanel> : CustomPanelType where TPanel : UserControl
+    public class CustomPanelType<TPanel> : CustomPanelType where TPanel : Avalonia.Controls.Control
     {
         public CustomPanelType(string name, string description, bool allowMultiple) :
             base(name, description, false, allowMultiple)
@@ -132,10 +131,10 @@ namespace StepBro.UI.Panels
         }
         public override string TypeIdentification { get { return typeof(TPanel).FullName; } }
 
-        public override UserControl CreatePanelView()
+        public override Avalonia.Controls.Control CreatePanelView()
         {
             var panel = System.Activator.CreateInstance<TPanel>();
-            return (UserControl)panel;
+            return (Avalonia.Controls.Control)panel;
         }
     }
 }

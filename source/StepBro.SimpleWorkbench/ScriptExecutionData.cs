@@ -1,13 +1,8 @@
 ﻿using StepBro.Core.Api;
 using StepBro.Core.Execution;
+using StepBro.Core.Logging;
 using StepBro.Core.ScriptData;
 using StepBro.Core.Tasks;
-using System;
-using System.CodeDom.Compiler;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace StepBro.SimpleWorkbench
 {
@@ -34,7 +29,7 @@ namespace StepBro.SimpleWorkbench
         public List<object> Arguments { get; set; } = null;
         public List<string> UnparsedArguments { get; set; } = null;
         public bool AddToHistory { get; set; } = false;
-        public List<string> Errors { get; set; } = new List<string>();
+        private List<string> Errors { get; set; } = new List<string>();
         public IScriptExecution Execution { get { return m_execution; } }
 
         public void SetExecution(IScriptExecution execution)
@@ -56,10 +51,22 @@ namespace StepBro.SimpleWorkbench
                 this.State = state;
                 if (state.HasEnded())
                 {
-                    m_execution.Task.CurrentStateChanged -= Task_CurrentStateChanged;
+                    if (m_execution != null) m_execution.Task.CurrentStateChanged -= Task_CurrentStateChanged;
                 }
                 this.CurrentStateChanged?.Invoke(this, EventArgs.Empty);
             }
+        }
+
+        public void NotifyStartupError(string error)
+        {
+            this.Errors.Add(error);
+            m_parent.Logger.LogError(error);
+            this.NotifyState(TaskExecutionState.ErrorStarting);
+        }
+
+        public IEnumerable<string> ListErrors()
+        {
+            return this.Errors;
         }
 
         #region IExecutionAccess

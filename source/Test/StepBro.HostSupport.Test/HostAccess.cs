@@ -13,13 +13,11 @@ namespace StepBro.HostSupport.Test
 {
     public class HostAccess : StepBro.Core.Host.HostAccessBase<HostAccess>
     {
-        public HostAppModel m_appModel;
         public StepBroCoreTest.Data.DummyClass m_myTestDummy = null;
         public StepBroCoreTest.Data.DummyToolX m_myTestTool = null;
 
-        public HostAccess(HostAppModel appModel, out IService serviceAccess) : base("Host", out serviceAccess)
+        public HostAccess(out IService serviceAccess) : base("Host", out serviceAccess)
         {
-            m_appModel = appModel;
             this.AddObject("myTestDummy", m_myTestDummy = new StepBroCoreTest.Data.DummyClass());
             this.AddObject("myTestTool", m_myTestTool = new StepBroCoreTest.Data.DummyToolX());
         }

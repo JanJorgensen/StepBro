@@ -16,12 +16,11 @@ using System.Text;
 
 namespace StepBro.Core.ScriptData
 {
-    internal class ScriptFile : LoadedFileBase, IScriptFile, IParsingContext
+    internal class ScriptFile : ScriptFileBase, IScriptFile, IParsingContext
     {
         public static readonly string VARIABLE_CUSTOM_PROPS_TAG = "CustomPropsTag";
         public static readonly string VARIABLE_ALL_DATA_PROPS = "AllDataProps";
 
-        private StreamReader m_fileStream = null;
         private AntlrInputStream m_parserFileStream;
         private int m_parsingFloor = 0;     // The lower the floor(number), the earlier in the parsing sequence.
         private string m_namespace = "";

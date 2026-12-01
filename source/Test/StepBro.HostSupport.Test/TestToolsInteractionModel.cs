@@ -30,11 +30,15 @@ namespace StepBro.HostSupport.Test
         {
             IService testFileSystemService = null;
             m_textFileSystem = new TextFileSystemMock(out testFileSystemService);
-            m_appModel = new HostAppModel();
+            m_appModel = new HostAppModel()
+            {
+                DocumentDefaultWindowGroup = "DOCUMENT",
+                DocumentSupportedWindowGroups = ["DOCUMENT", "SUBPANEL"]
+            };
             IService hostAccessService = null;
-            m_host = new HostAccess(m_appModel, out hostAccessService);
+            m_host = new HostAccess(out hostAccessService);
 
-            m_appModel.Initialize(logViewerModel: null, testFileSystemService, hostAccessService);
+            m_appModel.Initialize(testFileSystemService, hostAccessService);
 
             var f = new StringBuilder();
             f.AppendLine("using StepBroCoreTest.Data;");
@@ -75,7 +79,7 @@ namespace StepBro.HostSupport.Test
 
         private void ParseFiles(int expectedErrorsCount = 0)
         {
-            var file = m_appModel.LoadScriptFile("c:/stepbrotest/myfile.sbs");
+            var file = m_appModel.LoadScriptFile("c:/stepbrotest/myfile.sbs", openView: true);
             Assert.IsTrue(Object.ReferenceEquals(file, m_appModel.LoadedFiles.ListFiles<IScriptFile>().FirstOrDefault()));
 
             m_appModel.ParseAllFilesCommand.Execute(null);

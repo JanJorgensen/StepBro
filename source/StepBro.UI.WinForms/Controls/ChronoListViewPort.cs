@@ -3,6 +3,7 @@ using StepBro.Core.Data;
 using StepBro.HostSupport;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -37,8 +38,10 @@ namespace StepBro.UI.WinForms.Controls
             private bool m_valueChanged = false;
             private DateTime m_zeroTime;
             private TimestampFormat m_timeFormat = TimestampFormat.Seconds;
-            private int m_timestampWidth = 0;   // The width of the widest seen timestamp.
-            private int m_lineHeaderWidth = 0;    // The right side of the widest line header (timestamp and type)
+            private int m_timestampWidth = 0;       // The width of the widest seen timestamp.
+            private int m_lineHeaderWidth = 0;      // The right side of the widest line header (timestamp and type).
+            private int m_lineCommHeaderWidth = 0;  // The right side of the widest communication line header (timestamp and type).
+            private int m_lineCommDataWidth = 0;    // The right side of the widest communication line data text (e.g. CAN message data).
 
             public bool ValueChanged()
             {
@@ -57,6 +60,8 @@ namespace StepBro.UI.WinForms.Controls
             {
                 m_timestampWidth = 0;
                 m_lineHeaderWidth = 0;
+                m_lineCommHeaderWidth = 0;
+                m_lineCommDataWidth = 0;
             }
 
             public DateTime ZeroTime
@@ -105,6 +110,30 @@ namespace StepBro.UI.WinForms.Controls
                     if (value != m_lineHeaderWidth)
                     {
                         m_lineHeaderWidth = value;
+                        m_valueChanged = true;
+                    }
+                }
+            }
+            public int LineCommHeaderWidth
+            {
+                get { return m_lineCommHeaderWidth; }
+                set
+                {
+                    if (value != m_lineCommHeaderWidth)
+                    {
+                        m_lineCommHeaderWidth = value;
+                        m_valueChanged = true;
+                    }
+                }
+            }
+            public int LineCommDataWidth
+            {
+                get { return m_lineCommDataWidth; }
+                set
+                {
+                    if (value != m_lineCommDataWidth)
+                    {
+                        m_lineCommDataWidth = value;
                         m_valueChanged = true;
                     }
                 }
@@ -163,6 +192,7 @@ namespace StepBro.UI.WinForms.Controls
         public event MouseOnLineEventHandler MouseDownOnLine;
         public event MouseOnLineEventHandler MouseUpOnLine;
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public int HorizontalScrollPosition
         {
             get { return m_horizontalScrollPosition; }
