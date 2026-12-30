@@ -422,7 +422,7 @@ internal partial class StepBroListener
         return new SBExpressionData(SBExpressionType.UnknownIdentifier, "", identifier, token);
     }
 
-    private SBExpressionData ResolveQualifiedType(string identifier, bool reportUnresolved = false, IToken token = null)
+    private SBExpressionData ResolveQualifiedType(string identifier, bool reportUnresolved = false, IToken token = null, bool hasTypeArguments = false)
     {
         if (identifier.Contains('.'))
         {
@@ -448,13 +448,13 @@ internal partial class StepBroListener
         }
         else
         {
-            return this.ResolveSingleIdentifierType(identifier, reportUnresolved, token);
+            return this.ResolveSingleIdentifierType(identifier, reportUnresolved, token, hasTypeArguments);
         }
 
         return null;
     }
 
-    private SBExpressionData ResolveSingleIdentifierType(string identifier, bool reportUnresolved = false, IToken token = null)
+    private SBExpressionData ResolveSingleIdentifierType(string identifier, bool reportUnresolved = false, IToken token = null, bool hasTypeArguments = false)
     {
         IIdentifierInfo foundIdentifier = null;
 
@@ -472,7 +472,17 @@ internal partial class StepBroListener
                         value: identifiers.Select(i => i.DataType.Type).ToList());
                 }
 
-                return this.IdentifierToExpressionData(identifiers[0], token);
+                var match = identifiers[0];
+                if (hasTypeArguments && match.Type == IdentifierType.DotNetType && match.DataType.Type.IsGenericTypeDefinition)
+                {
+                    // ParseTypedef selects by arity even when the imported name has only one definition.
+                    return new SBExpressionData(
+                        SBExpressionType.GenericTypeDefinition,
+                        value: new List<Type> { match.DataType.Type },
+                        token: token);
+                }
+
+                return this.IdentifierToExpressionData(match, token);
             }
 
             foundIdentifier = this.TryGetFileElementInScope(m_file?.Usings, identifier);    // File elements can also act as types.
