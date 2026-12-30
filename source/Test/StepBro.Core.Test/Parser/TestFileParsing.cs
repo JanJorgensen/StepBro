@@ -931,16 +931,16 @@ namespace StepBroCoreTest.Parser
             Assert.AreEqual(3L, (long)result);
         }
 
-        [TestMethod, Ignore("Finding generic type List<> via a using statement is not implemented.")]
+        [TestMethod]
         public void FileParsing_TypeDefByNamespaceUsing()
         {
             string f1 =
                 """
                 using System;
-                using System.Collections.Generic;   // Make this work.
+                using System.Collections.Generic;
                                 
                 type TupleInts : Tuple<int, int>;
-                type TupleList : List<TupleInts>;   // Make this work.
+                type TupleList : List<TupleInts>;
 
                 procedure TupleList test()
                 {
@@ -956,9 +956,10 @@ namespace StepBroCoreTest.Parser
                 new Tuple<string, string>("myfile.sbs", f1.ToString()));
             Assert.AreEqual(1, files.Length);
             Assert.AreEqual(0, files[0].Errors.ErrorCount);
-            var typedef = files[0].ListElements().FirstOrDefault(p => p.Name == "TupleInts");
+            var typedef = files[0].ListElements().FirstOrDefault(p => p.Name == "TupleList");
             Assert.IsNotNull(typedef);
             Assert.IsNotNull(typedef.DataType);
+            Assert.AreEqual(typeof(List<Tuple<long, long>>), typedef.DataType.Type);
             var procedure = files[0].ListElements().FirstOrDefault(p => p.Name == "test") as IFileProcedure;
             Assert.IsNotNull(procedure);
 
@@ -972,6 +973,21 @@ namespace StepBroCoreTest.Parser
             Assert.AreEqual(16L, (list[0]).Item2);
             Assert.AreEqual(22L, (list[1]).Item1);
             Assert.AreEqual(28L, (list[1]).Item2);
+        }
+
+        [TestMethod]
+        public void FileParsing_TypeDefByNamespaceUsingWrongArity()
+        {
+            string f1 =
+                """
+                using System.Collections.Generic;
+                type MyMap : Dictionary<int>;
+                """;
+
+            var files = FileBuilder.ParseFiles((ILogger)null, this.GetType().Assembly,
+                new Tuple<string, string>("myfile.sbs", f1));
+            Assert.AreEqual(1, files[0].Errors.ErrorCount);
+            Assert.AreEqual("The number of type parameters for Dictionary is wrong.", files[0].Errors[0].Message);
         }
 
         [TestMethod]

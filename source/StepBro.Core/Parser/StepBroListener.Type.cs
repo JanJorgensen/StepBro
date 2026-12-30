@@ -109,7 +109,8 @@ namespace StepBro.Core.Parser
         public override void ExitTypeClassOrInterface([NotNull] SBP.TypeClassOrInterfaceContext context)
         {
             var exp = m_expressionData.Pop();
-            var type = this.ParseTypeString(exp.Value as string, false, true, context.Start);
+            var type = this.ParseTypeString(exp.Value as string, false, true, context.Start,
+                hasTypeArguments: context.Parent is SBP.TypeGenericContext);
             m_typeStack.Push(type);     // Push, even if null.
         }
 
@@ -122,7 +123,8 @@ namespace StepBro.Core.Parser
             string text, 
             bool skipPrimitives = false, 
             bool reportErrors = false, 
-            Antlr4.Runtime.IToken token = null)
+            Antlr4.Runtime.IToken token = null,
+            bool hasTypeArguments = false)
         {
             int iBrackets = text.IndexOf('[');
             var identifier = (iBrackets >= 0) ? text.Substring(0, iBrackets) : text;
@@ -149,7 +151,7 @@ namespace StepBro.Core.Parser
                 }
             }
 
-            return this.ResolveQualifiedType(identifier, reportErrors, token)?.DataType;
+            return this.ResolveQualifiedType(identifier, reportErrors, token, hasTypeArguments)?.DataType;
         }
 
         public int ParseTypedef(
@@ -183,7 +185,7 @@ namespace StepBro.Core.Parser
                 }
                 else
                 {
-                    var types = this.ResolveQualifiedType(declaration.TypeName, reportErrors, token);
+                    var types = this.ResolveQualifiedType(declaration.TypeName, reportErrors, token, hasTypeArguments: true);
                     if (types != null && (types.ReferencedType == SBExpressionType.GenericTypeDefinition || types.ReferencedType == SBExpressionType.TypeReference))
                     {
                         var foundTypes = (List<Type>)types.Value;
